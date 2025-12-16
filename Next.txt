@@ -1,0 +1,49 @@
+Dec 1 
+    Prompt Engineering - Q61
+    RAG - Q8
+
+Dec 2 
+    Prompt Engineering - Q150
+    RAG - Q100
+    MCP - 50
+Dec 3
+    Langchain Agent Equilants - Q50
+    Huggingface - Q26
+    FASTAPI_for AI APPS - Q21
+
+Dec 4
+    Langchain Agent Equilants - Q100
+    Huggingface - Q26
+    FASTAPI_for AI APPS - Q100
+    Machine Learning - Q75
+
+Dec 8
+    NLP - Q25
+    Huggingface - Q51
+
+Dec 9
+    Huggingface - Q75
+    Machine Learning - Q100
+    Huggingface Simple - < Q51
+
+Dec 10
+    Grammar essentials - Done
+    Vovabulary - Q101
+    Langchain Framework - Q76
+    LLama Index - Q100
+    Fast API - Q46
+
+Dec 11
+    FASTAPI API - Q100
+    Meeting Notes - 780
+    Langchain Framework - Q101
+    Langgraph - Q101
+
+Dec 12
+    FAISS - Q100
+    Fine Tuning LLM - Q45
+Dec 13
+    Huggingface Simple - Q100
+    Production AI - Q16
+Dec 15
+    Prompt Fine Tuning - Q101
