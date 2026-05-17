@@ -1,403 +1,1130 @@
-# Context Engineering - 100 Essential Questions & Answers
+# Context Engineering — 100 Essential Questions & Answers (Gen AI)
+
+> **Scope:** How to **select, assemble, compress, route, and govern** everything the model sees—not how to phrase a single prompt. For prompt wording, see `01_Prompt_Engineering_QA.md`.
 
 ## Table of Contents
-1. [Fundamentals (Q1-Q10)](#fundamentals)
-2. [Design Principles (Q11-Q20)](#design-principles)
-3. [Retrieval, Memory, and Tools (Q21-Q30)](#retrieval-memory-and-tools)
-4. [Agents and Workflow Design (Q31-Q40)](#agents-and-workflow-design)
-5. [Evaluation and Production (Q41-Q50)](#evaluation-and-production)
-6. [Advanced Orchestration (Q51-Q60)](#advanced-orchestration)
-7. [Optimization and Scaling (Q61-Q70)](#optimization-and-scaling)
-8. [Reliability and Failure Handling (Q71-Q80)](#reliability-and-failure-handling)
-9. [Multimodal and Structured Context (Q81-Q90)](#multimodal-and-structured-context)
-10. [Governance and System Strategy (Q91-Q100)](#governance-and-system-strategy)
+
+1. [Fundamentals (Q1–Q10)](#1-fundamentals-q1q10)
+2. [Design Principles & Architecture (Q11–Q20)](#2-design-principles--architecture-q11q20)
+3. [Context Window & Token Economics (Q21–Q30)](#3-context-window--token-economics-q21q30)
+4. [RAG & Retrieval Context (Q31–Q40)](#4-rag--retrieval-context-q31q40)
+5. [Memory Systems (Q41–Q50)](#5-memory-systems-q41q50)
+6. [Tools, Agents & Multi-Step Workflows (Q51–Q60)](#6-tools-agents--multi-step-workflows-q51q60)
+7. [Structured, Multimodal & Domain Context (Q61–Q70)](#7-structured-multimodal--domain-context-q61q70)
+8. [Evaluation, Production & Observability (Q71–Q80)](#8-evaluation-production--observability-q71q80)
+9. [Reliability, Security & Governance (Q81–Q90)](#9-reliability-security--governance-q81q90)
+10. [Advanced Patterns & Strategy (Q91–Q100)](#10-advanced-patterns--strategy-q91q100)
 
 ---
 
-## Fundamentals
+## 1. Fundamentals (Q1–Q10)
 
 ### Q1: What is context engineering?
-**A:** Context engineering is the practice of deciding what information, instructions, memory, tools, and constraints should be provided to an AI system at the right time so it can perform a task reliably. It goes beyond writing a single prompt and focuses on assembling the full working context for the model.
+
+**A:** Context engineering is the **systems discipline** of deciding what information enters the model’s context window at each step—system rules, user intent, retrieved evidence, tool outputs, memory, schemas, and constraints—and how it is **ordered, compressed, and validated**.
+
+It treats the prompt as one **slot** in a larger **context assembly pipeline**, not the whole product.
+
+---
 
 ### Q2: How is context engineering different from prompt engineering?
-**A:** Prompt engineering mainly focuses on phrasing instructions well. Context engineering includes prompt design, but also covers retrieval, conversation state, tool outputs, memory selection, system rules, user intent, and token-budget management. In short, prompt engineering is one part of context engineering.
 
-### Q3: Why is context engineering important for LLM applications?
-**A:** LLM quality is heavily dependent on the information placed into the context window. Good context engineering improves accuracy, consistency, grounding, personalization, and task completion, while poor context engineering leads to hallucinations, irrelevant answers, and wasted tokens.
+**A:**
 
-### Q4: What are the main components of context in an AI system?
-**A:** Common components include:
-- System instructions
-- User request
-- Conversation history
-- Retrieved documents
-- Tool results
-- Short-term memory
-- Long-term memory
-- Output format requirements
-- Safety and policy constraints
+| Prompt engineering | Context engineering |
+|--------------------|---------------------|
+| Wording instructions, roles, examples | **What data** gets included and **when** |
+| Single-turn craft | Multi-source pipelines (RAG, DB, APIs) |
+| Format and tone | Token budgets, retrieval, memory policies |
+| Mostly static templates | **Dynamic assembly** per request and workflow stage |
 
-### Q5: What is the main goal of context engineering?
-**A:** The goal is to give the model the minimum sufficient context needed to make a high-quality decision or generate a useful output. Effective context engineering balances completeness with relevance and efficiency.
-
-### Q6: Why can't we just dump all available data into the prompt?
-**A:** More context is not always better. Large prompts increase cost and latency, can exceed token limits, and may reduce performance by burying important facts among irrelevant information. Models also suffer from attention dilution when too much low-value content is included.
-
-### Q7: What does "right context at the right time" mean?
-**A:** It means context should be selectively injected based on the current task step. For example, planning may need goals and constraints, while execution may need the exact API schema or retrieved knowledge. Different stages require different context slices.
-
-### Q8: What types of context are commonly used in LLM apps?
-**A:** Typical types include:
-- Static context: instructions, policies, schemas
-- Dynamic context: current user input, recent conversation, live tool output
-- Retrieved context: documents fetched from search or vector stores
-- Personalized context: user preferences, profile, prior interactions
-- Procedural context: plans, workflows, scratchpads, or state machines
-
-### Q9: What is context window management?
-**A:** Context window management is the process of deciding how to fit important information within a model's token limit. It includes truncation, summarization, retrieval ranking, memory compression, and ordering strategies.
-
-### Q10: What makes context engineering a systems problem instead of just a writing problem?
-**A:** Because context is assembled from multiple moving parts: databases, retrievers, tools, memory stores, orchestration logic, safety layers, and model interfaces. The challenge is not only wording instructions, but also designing a reliable information pipeline.
+**Rule of thumb:** Prompt engineering optimizes *how you ask*; context engineering optimizes *what the model knows* when you ask.
 
 ---
 
-## Design Principles
+### Q3: Why did “context engineering” emerge as a separate practice?
 
-### Q11: What is the principle of relevance in context engineering?
-**A:** Only include information that helps the model solve the current task. Irrelevant details consume tokens, distract the model, and increase the chance of low-quality outputs.
+**A:** Production Gen AI apps stopped being “one big prompt” because:
 
-### Q12: Why is ordering important in a context window?
-**A:** LLMs do not treat every token equally. Important content placed clearly and strategically is more likely to influence output. Good ordering puts high-priority instructions, recent state, and critical evidence in prominent positions.
+- Context windows are finite; data sources are not.
+- Agents run **many steps**; history and tool output explode in size.
+- **RAG, memory, and tools** need orchestration, not better adjectives.
+- Quality is often capped by **bad or missing context**, not model IQ.
 
-### Q13: What is context prioritization?
-**A:** Context prioritization is ranking candidate information by usefulness. For example, exact task instructions and the top retrieved facts usually matter more than old chat history or loosely related documents.
-
-### Q14: How does instruction hierarchy help?
-**A:** Instruction hierarchy reduces ambiguity by separating stable rules from task-specific directions. A common pattern is:
-- System message for fixed behavior and safety
-- Developer or application instructions for workflow rules
-- User message for the current task
-This structure makes conflicts easier to resolve.
-
-### Q15: What is the tradeoff between rich context and concise context?
-**A:** Rich context can improve grounding, but concise context improves focus and efficiency. The best design includes enough information to solve the problem without overwhelming the model with redundant or marginally useful details.
-
-### Q16: What is context compression?
-**A:** Context compression is reducing token usage while preserving important meaning. Techniques include summarization, schema extraction, chunk selection, deduplication, and converting long prose into structured bullet points or key-value pairs.
-
-### Q17: When should you summarize previous conversation turns?
-**A:** Summarization is useful when history becomes long, repetitive, or only partly relevant. Instead of keeping every prior turn, you can preserve decisions, facts, open questions, and unresolved constraints in a short rolling summary.
-
-### Q18: What is schema-first context design?
-**A:** Schema-first context design means representing information in predictable structures like JSON, tables, or labeled sections instead of unstructured text. This helps the model parse inputs more reliably and makes downstream validation easier.
-
-### Q19: Why are explicit constraints useful in context engineering?
-**A:** Explicit constraints reduce ambiguity and unwanted behavior. Examples include output length, citation rules, formatting requirements, allowed tools, forbidden assumptions, or decision criteria. Constraints help shape predictable outputs.
-
-### Q20: What is a common failure mode of badly designed context?
-**A:** A common failure mode is context collision, where multiple instructions, stale memory, and partial evidence conflict with each other. The model then chooses an inconsistent path or follows the wrong priority.
+Teams that master context assembly often outperform teams that only swap model versions.
 
 ---
 
-## Retrieval, Memory, and Tools
+### Q4: What are the main **context slots** in a typical LLM application?
 
-### Q21: How does retrieval augment context engineering?
-**A:** Retrieval allows the system to fetch only the most relevant external information at runtime instead of stuffing everything into the prompt. This improves freshness, grounding, and token efficiency.
+**A:** A useful mental model:
 
-### Q22: What is the role of chunking in retrieval systems?
-**A:** Chunking splits documents into smaller units that can be indexed and retrieved. Good chunking preserves semantic coherence while keeping chunks small enough for precise retrieval and efficient insertion into the context window.
+1. **System / policy** — Safety, brand, compliance, global behavior  
+2. **Developer / app instructions** — Workflow rules, output contracts  
+3. **Task state** — Plan, step index, open blockers, decisions made  
+4. **User request** — Current message and structured inputs  
+5. **Conversation buffer** — Recent turns (raw or summarized)  
+6. **Retrieved knowledge** — Chunks, graphs, web, enterprise search  
+7. **Tool & API results** — DB rows, code output, search snippets  
+8. **Memory** — Profile, preferences, long-term facts (filtered)  
+9. **Output schema** — JSON schema, tool definitions, examples  
+10. **Metadata** — Timestamps, source IDs, confidence, permissions  
 
-### Q23: Why does chunk size matter?
-**A:** Very small chunks may lose meaning, while very large chunks may add noise. The ideal size depends on the content, retrieval method, and downstream task, but the general goal is to maximize relevance per token.
-
-### Q24: What is reranking and why is it useful?
-**A:** Reranking is a second-stage process that reorders retrieved results based on deeper relevance signals. It helps surface the best context candidates when vector similarity alone is not sufficient.
-
-### Q25: What is the difference between short-term memory and long-term memory?
-**A:** 
-- Short-term memory stores the current task state, recent conversation, and immediate working facts.
-- Long-term memory stores durable user preferences, historical decisions, or recurring facts across sessions.
-Both need filtering before insertion into context.
-
-### Q26: Why shouldn't all memory be automatically reused?
-**A:** Some memory becomes stale, irrelevant, or harmful in a new context. Blindly reusing all memory can cause outdated assumptions, personalization errors, and instruction conflicts.
-
-### Q27: What is memory selection?
-**A:** Memory selection is choosing which stored facts should be brought back into the active prompt for the current task. Selection is typically based on recency, semantic similarity, confidence, and business rules.
-
-### Q28: How do tool outputs become part of context engineering?
-**A:** Tool outputs provide grounded external state such as search results, database records, code execution results, or API responses. The system must decide what parts of those results to pass to the model and in what format.
-
-### Q29: Why is raw tool output often a bad idea?
-**A:** Raw output can be verbose, noisy, and difficult for the model to interpret. It is usually better to normalize, extract key fields, or summarize results before injecting them into context.
-
-### Q30: What is retrieval failure in context engineering?
-**A:** Retrieval failure happens when the system surfaces irrelevant, incomplete, or missing evidence. Even a strong model performs poorly if the supporting context is wrong or absent, which is why retriever quality is critical.
+Each slot should be **independently testable** and **budgeted**.
 
 ---
 
-## Agents and Workflow Design
+### Q5: What is the core objective of context engineering?
 
-### Q31: How does context engineering support AI agents?
-**A:** Agents operate across multiple steps, so they need evolving context such as goals, current state, past actions, available tools, and stopping criteria. Context engineering provides the structure that lets the agent act coherently over time.
+**A:** Deliver **minimum sufficient context** (MSC): enough grounded, task-relevant signal for a correct next action, with minimal noise, latency, and cost.
 
-### Q32: What is task-state context?
-**A:** Task-state context is the explicit record of where the system is in a workflow. It can include completed steps, pending actions, intermediate outputs, errors, and decision checkpoints.
-
-### Q33: Why do multi-step agents need context pruning?
-**A:** As an agent works through many iterations, the accumulated history can become too large and noisy. Pruning removes low-value turns while retaining the decisions and facts still needed for future steps.
-
-### Q34: What is plan context?
-**A:** Plan context is the representation of the task strategy, such as objectives, subtasks, dependencies, and success criteria. Keeping a plan in context helps the model avoid drifting away from the original goal.
-
-### Q35: What is execution context?
-**A:** Execution context contains the immediate information required to perform the next action, such as the selected tool, exact parameters, current file, or relevant retrieved evidence.
-
-### Q36: Why is separation of planning and execution useful?
-**A:** Planning often benefits from broad context, while execution benefits from narrow, precise context. Separating them improves focus and reduces the chance that strategic discussion pollutes concrete action steps.
-
-### Q37: What is a context handoff between agent steps?
-**A:** A context handoff is the structured transfer of essential information from one step, tool, or sub-agent to the next. Good handoffs preserve intent, results, open issues, and constraints without copying unnecessary detail.
-
-### Q38: How does role-based prompting relate to context engineering?
-**A:** Role prompts define a behavioral frame, but they are only one part of the broader context. A role such as "research assistant" works best when combined with the right documents, tools, constraints, and output requirements.
-
-### Q39: What is a good way to represent intermediate reasoning without exposing everything?
-**A:** A practical approach is to store concise working summaries, decision logs, or structured state rather than full free-form chains of thought. This preserves useful progress signals without overloading the prompt.
-
-### Q40: What is one key principle for agent context design in production?
-**A:** Make state explicit. If an important fact, tool result, or workflow decision exists only implicitly in prior conversation, the agent is more likely to miss it or behave inconsistently.
+MSC is not “shortest prompt”—it is the **smallest set of trustworthy facts and rules** that still enables safe, accurate completion.
 
 ---
 
-## Evaluation and Production
+### Q6: What are the four common **context operations**?
 
-### Q41: How do you evaluate context engineering quality?
-**A:** Evaluate it by measuring downstream task success, factual accuracy, format compliance, groundedness, tool-use correctness, latency, token cost, and robustness across diverse test cases.
+**A:** (Widely used framing in agent design)
 
-### Q42: What are useful metrics for context engineering experiments?
-**A:** Useful metrics include:
-- Answer accuracy
-- Retrieval precision and recall
-- Hallucination rate
-- Token usage
-- Response latency
-- Task completion rate
-- Citation correctness
-- Format adherence
+1. **Write** — Persist state outside the window (DB, files, vector store, scratchpad)  
+2. **Select** — Retrieve only what matters now (RAG, memory lookup, routing)  
+3. **Compress** — Summarize, extract, dedupe, structure to save tokens  
+4. **Isolate** — Split work across sub-agents or shards with narrow context  
 
-### Q43: Why should context variants be A/B tested?
-**A:** Small changes in ordering, summarization style, retrieval count, or memory policy can meaningfully change performance. A/B testing helps verify improvements instead of relying on intuition.
-
-### Q44: What is grounding in the context engineering sense?
-**A:** Grounding means the model's response is anchored in trusted evidence provided in context, such as retrieved documents, structured records, or tool outputs, rather than unsupported guesses.
-
-### Q45: How can context engineering reduce hallucinations?
-**A:** It reduces hallucinations by supplying relevant evidence, making uncertainty explicit, narrowing the task, enforcing citation behavior, and withholding unsupported memory or noisy context.
-
-### Q46: What is stale context?
-**A:** Stale context is information that was once valid but is no longer correct or appropriate for the current task. Examples include outdated documents, old user preferences, superseded decisions, or obsolete tool results.
-
-### Q47: Why is provenance important in context engineering?
-**A:** Provenance tells the model and the system where information came from, such as a retrieved source, database row, or earlier decision. This improves trust, traceability, debugging, and citation quality.
-
-### Q48: What does a production-ready context pipeline usually include?
-**A:** A mature pipeline often includes:
-- Input classification
-- Retrieval and reranking
-- Memory selection
-- Context assembly rules
-- Token budget checks
-- Safety filters
-- Output validation
-- Logging and evaluation hooks
-
-### Q49: What is an example of a context engineering best practice?
-**A:** Keep context modular. Store instructions, policies, memory, retrieved evidence, and tool state as separate components so they can be swapped, updated, ranked, or debugged independently.
-
-### Q50: What is the simplest definition of great context engineering?
-**A:** Great context engineering means the model consistently receives the clearest, most relevant, and most trustworthy information needed for the current step, with minimal noise and well-defined constraints.
+Strong systems combine all four; weak systems only **write** everything into the chat transcript.
 
 ---
 
-## Advanced Orchestration
+### Q7: Why can’t we put “all company data” in the prompt?
 
-### Q51: What is dynamic context assembly?
-**A:** Dynamic context assembly is the runtime process of selecting and composing the exact context components needed for a specific request. Instead of using a fixed prompt template, the system chooses instructions, memory, retrieval results, and tool outputs based on task state and policy.
+**A:** Because context has **diminishing and negative returns**:
 
-### Q52: Why is dynamic assembly better than static prompt templates for complex systems?
-**A:** Static templates are simple but rigid. Dynamic assembly adapts to different user intents, tool paths, and workflow stages, which improves relevance, reduces wasted tokens, and supports more complex applications.
+- **Cost & latency** scale with tokens.  
+- **Attention dilution** — models miss key facts in long, noisy context (“lost in the middle,” context rot).  
+- **Conflicts** — stale docs, contradictory policies, duplicate chunks.  
+- **Limits** — hard caps on window size; soft caps on what models actually use well.  
 
-### Q53: What is context routing?
-**A:** Context routing is deciding which information should go to which model, agent, or workflow branch. For example, one request may route to a coding agent with repo context, while another routes to a support assistant with policy and customer history.
-
-### Q54: What is hierarchical context design?
-**A:** Hierarchical context design organizes information in layers, such as global policies, workflow rules, task state, and step-specific evidence. This makes large systems easier to manage and helps maintain clear precedence.
-
-### Q55: What is context fusion?
-**A:** Context fusion is combining information from multiple sources, such as retrieval, memory, database lookups, and tool outputs, into one coherent working context. The challenge is to merge them without duplication, contradiction, or noise.
-
-### Q56: What is a context assembler in an agentic system?
-**A:** A context assembler is the component that builds the model input. It applies business rules, token budgets, retrieval policies, memory selection, and ordering logic before sending the final context to the model.
-
-### Q57: Why should context assembly be explicit in code?
-**A:** Explicit assembly makes the system debuggable and testable. When context logic is hidden across many files or prompts, it becomes hard to understand why the model behaved a certain way.
-
-### Q58: What is stage-aware context injection?
-**A:** Stage-aware context injection means that different workflow stages receive different context packages. Planning, retrieval, execution, validation, and summarization all benefit from tailored information rather than identical prompts.
-
-### Q59: What is context sharding?
-**A:** Context sharding is splitting large context across coordinated subtasks or sub-agents instead of forcing everything into one prompt. Each shard handles a focused slice of the problem, and results are later combined.
-
-### Q60: When is context sharding useful?
-**A:** It is useful when tasks exceed context limits, involve multiple domains, or benefit from parallel analysis. Sharding can improve focus, but it requires strong coordination and good handoff design.
+The job is **curatorial**, not archival.
 
 ---
 
-## Optimization and Scaling
+### Q8: What does “right context at the right time” mean in practice?
 
-### Q61: What is context efficiency?
-**A:** Context efficiency is the amount of useful task signal delivered per token. A highly efficient context gives the model the information it needs with minimal redundancy.
+**A:** Context should be **stage-conditioned**:
 
-### Q62: How can token budgets be optimized in production?
-**A:** Common methods include:
-- Summarizing old dialogue
-- Limiting retrieved chunks
-- Removing duplicate facts
-- Using structured representations
-- Truncating low-priority sections
-- Switching to smaller specialized models for simpler steps
+| Stage | Typical context emphasis |
+|-------|----------------------------|
+| Intent routing | Light: classification features, user tier, channel |
+| Planning | Goals, constraints, available tools, high-level KB |
+| Retrieval | Query variants, filters, ACLs, corpus version |
+| Execution | Exact schema, one file, parameters, top-k evidence |
+| Verification | Claims vs citations, tool replay, policy checklist |
+| Response | User-facing tone; strip internal chain-of-thought |
 
-### Q63: What is context caching?
-**A:** Context caching is reusing stable prompt components or assembled context fragments across repeated requests. This reduces latency, lowers cost, and improves consistency for recurring tasks.
-
-### Q64: What kinds of context are good candidates for caching?
-**A:** Good candidates include static system instructions, policy blocks, frequently used schemas, reusable few-shot examples, and stable domain references. Highly dynamic user state is usually a worse caching target.
-
-### Q65: What is retrieval budget tuning?
-**A:** Retrieval budget tuning is selecting how many chunks, documents, or facts to inject into context based on the task. Too few may miss key evidence; too many may dilute relevance.
-
-### Q66: Why is top-k retrieval not enough by itself?
-**A:** A fixed top-k rule ignores query complexity, source quality, token cost, and downstream task needs. Better systems adapt retrieval count based on confidence and the nature of the task.
-
-### Q67: What is adaptive context length?
-**A:** Adaptive context length means the system varies how much context it provides depending on task difficulty, user risk, or model uncertainty. Simple questions may need little context, while high-stakes tasks may need more evidence.
-
-### Q68: What is context deduplication?
-**A:** Context deduplication removes repeated or semantically overlapping information before model invocation. This improves focus and avoids wasting tokens on multiple versions of the same idea.
-
-### Q69: What is one sign that a context pipeline is over-engineered?
-**A:** If many components are added without measurable gains in accuracy, cost, or reliability, the system may be over-engineered. Complexity should be justified by clear improvement.
-
-### Q70: What is the scaling challenge of context engineering?
-**A:** As applications grow, the number of sources, workflows, users, and policies increases. The main scaling challenge is keeping context selection accurate and maintainable under this rising complexity.
+Same user question → **different context packages** per stage.
 
 ---
 
-## Reliability and Failure Handling
+### Q9: What is a **context assembly pipeline**?
 
-### Q71: What is context drift?
-**A:** Context drift occurs when the active context gradually moves away from the original task, user intent, or verified facts. This often happens in long agent loops or poorly managed multi-turn conversations.
+**A:** An ordered set of steps that builds the final model input, for example:
 
-### Q72: How can systems reduce context drift?
-**A:** They can reduce drift by keeping explicit goals in context, summarizing decisions, pruning irrelevant turns, re-grounding with retrieval, and validating intermediate outputs against the original request.
+```
+Request → classify intent → fetch memory → retrieve docs → rerank
+       → merge & dedupe → apply policy filters → enforce token budget
+       → order sections → attach tools/schema → log snapshot → invoke model
+```
 
-### Q73: What is a context conflict?
-**A:** A context conflict happens when different context sources disagree, such as memory contradicting retrieved data or a tool result clashing with prior assumptions. The system must define which source has priority.
-
-### Q74: How should context conflicts be resolved?
-**A:** Good systems use source hierarchy and freshness rules. For example, live database results may outrank old memory, and current policy may outrank older workflow instructions.
-
-### Q75: What is a fallback strategy in context engineering?
-**A:** A fallback strategy is the behavior the system uses when ideal context is unavailable. It might retrieve from a secondary source, ask a clarifying question, narrow the task, or state uncertainty instead of guessing.
-
-### Q76: Why are guardrails not enough without context discipline?
-**A:** Guardrails can block some bad outputs, but they do not fix noisy, stale, or misleading context. If the model starts from poor inputs, output filtering alone is an incomplete solution.
-
-### Q77: What is context observability?
-**A:** Context observability is the ability to inspect what information was given to the model, why it was selected, and how it affected the response. It is essential for debugging and evaluation.
-
-### Q78: What should be logged in a context-aware AI system?
-**A:** Useful logs include:
-- Final assembled prompt or structured context
-- Retrieved items and scores
-- Memory items selected
-- Tool outputs injected
-- Token counts
-- Model choice
-- Validation results
-
-### Q79: What is replayability in context engineering?
-**A:** Replayability is the ability to reconstruct a prior model call with the same context inputs and assembly logic. This is critical for debugging regressions and auditing failures.
-
-### Q80: What is a robust default behavior when confidence is low?
-**A:** A robust default is to narrow claims, cite available evidence, surface uncertainty, and request missing information when needed. Low confidence should reduce assertion strength, not increase speculation.
+Treating this as **code + config**, not a single markdown template, is what makes context engineering a **systems** problem.
 
 ---
 
-## Multimodal and Structured Context
+### Q10: When should you invest in context engineering vs fine-tuning?
 
-### Q81: How does context engineering change in multimodal systems?
-**A:** Multimodal systems must coordinate text, images, audio, video, or documents as part of one working context. The challenge is deciding which modality matters most for the current step and how to align them coherently.
+**A:**
 
-### Q82: What is cross-modal grounding?
-**A:** Cross-modal grounding means connecting information across modalities, such as linking a chart image to its textual summary or matching a screenshot with UI logs. This helps the model reason over combined evidence.
+| Prefer context engineering | Consider fine-tuning |
+|----------------------------|----------------------|
+| Facts change often (policies, products) | Stable style/format at scale |
+| Need citations and traceability | Proprietary reasoning patterns |
+| Multiple tasks share one model | Narrow domain with huge repeated corpus |
+| Fast iteration without retraining | Latency/cost of huge RAG every call |
 
-### Q83: Why should multimodal context still be selective?
-**A:** Because raw multimodal inputs can be extremely large and noisy. Systems still need ranking, compression, and relevance filtering so the model receives only the most useful evidence.
-
-### Q84: What is document structure awareness in context engineering?
-**A:** It means preserving useful structure from source materials, such as headings, tables, captions, citations, and sections, instead of flattening everything into plain text. Structural cues often improve retrieval and reasoning.
-
-### Q85: Why are tables and JSON often better than prose for some tasks?
-**A:** They make entities, attributes, and relationships explicit. For extraction, comparison, planning, and API use, structured formats reduce ambiguity and improve machine-readability.
-
-### Q86: What is schema alignment?
-**A:** Schema alignment is mapping different sources into a shared structure before putting them into context. This is useful when combining tool outputs, records, and retrieved documents from heterogeneous systems.
-
-### Q87: What is entity-centric context construction?
-**A:** Entity-centric context construction organizes information around key objects such as a customer, project, file, or ticket. This helps keep related facts grouped and reduces fragmentation across the prompt.
-
-### Q88: How can temporal information be represented well in context?
-**A:** Use explicit timestamps, ordered event sequences, and labels like current, past, or superseded. Time awareness is important because many failures come from mixing old and new facts.
-
-### Q89: What is one challenge of structured context?
-**A:** If the structure is too rigid or incomplete, it may omit nuance that free text captures. Structured context is powerful, but it has to be designed carefully around the real task.
-
-### Q90: What is a balanced multimodal context strategy?
-**A:** A balanced strategy preserves enough raw evidence for grounding, enough structure for precision, and enough summarization for efficiency. The right mix depends on the task and model capabilities.
+Best practice: **strong context pipeline first**; fine-tune for residual gaps (tone, extraction format), not as a substitute for retrieval.
 
 ---
 
-## Governance and System Strategy
+## 2. Design Principles & Architecture (Q11–Q20)
 
-### Q91: Why is context engineering a strategic capability for AI products?
-**A:** Because model quality alone rarely determines application quality. The way context is gathered, filtered, and assembled often becomes the main competitive advantage in real-world AI systems.
+### Q11: What is the **relevance principle**?
 
-### Q92: What is policy-aware context assembly?
-**A:** Policy-aware assembly means the system inserts compliance, privacy, legal, or domain-specific rules into context only where they are relevant, while preserving clear precedence over lower-level instructions.
+**A:** Every token should earn its place by improving the **next decision** (answer, tool call, plan step). If removing a block does not change outcomes on eval sets, remove it.
 
-### Q93: How does privacy affect context engineering?
-**A:** Privacy constraints determine what user data can be stored, retrieved, summarized, or reused. Context engineering must include minimization, masking, and access control decisions, not just relevance scoring.
+Implement with: retrieval scores, memory confidence thresholds, and **ablation tests** per context block.
 
-### Q94: What is least-context design?
-**A:** Least-context design is the principle of providing only the minimum information necessary to complete the task safely and effectively. It is similar to least privilege in security.
+---
 
-### Q95: Why should context components have ownership?
-**A:** Ownership makes updates safer. If one team owns retrieval, another owns memory rules, and another owns policy blocks, changes can be reviewed and evaluated more systematically.
+### Q12: Why does **ordering** matter in the context window?
 
-### Q96: What is versioning in context engineering?
-**A:** Versioning means tracking changes to prompts, retrieval logic, memory policies, schemas, and assembly rules. This helps teams compare performance over time and roll back bad changes.
+**A:** Models exhibit **positional bias**:
 
-### Q97: Why is evaluation tied closely to governance?
-**A:** Governance without measurement becomes policy theater. Teams need evidence that context rules actually improve safety, correctness, privacy, and user outcomes.
+- Strong influence from **start** (system, role) and **end** (latest user message, fresh evidence).  
+- Weaker use of **middle** sections on long inputs (“lost in the middle”).  
 
-### Q98: What is human-in-the-loop context control?
-**A:** It is a design where humans can review, edit, approve, or override critical context before or during model use. This is valuable in high-risk workflows like legal, medical, or financial tasks.
+**Practices:** Put non-negotiable rules and safety at the top; put the active task and freshest evidence near the bottom; keep critical citations adjacent to the question.
 
-### Q99: What is the long-term future of context engineering?
-**A:** The field is moving toward more adaptive systems that automatically retrieve, compress, route, and validate context across tools, memory, and modalities while remaining observable and governable.
+---
 
-### Q100: What is the most advanced mindset for context engineering?
-**A:** Treat context as infrastructure. Instead of viewing prompts as isolated text, design the full context pipeline as a core system that determines quality, reliability, safety, and cost.
+### Q13: What is **instruction hierarchy** and why use it?
+
+**A:** Layer instructions so conflicts resolve predictably:
+
+1. **Platform / safety** (cannot be overridden)  
+2. **Legal / compliance** (domain-specific)  
+3. **Application behavior** (workflow, tools allowed)  
+4. **User preferences** (within policy)  
+5. **Current user message** (task, not policy)  
+
+Label layers explicitly: `## Policy`, `## Task`, `## Evidence` so the model and engineers know precedence.
+
+---
+
+### Q14: What is **modular context design**?
+
+**A:** Store and version each context type separately—system prompt v3, RAG config v7, memory policy v2—then **compose** at runtime.
+
+Benefits: independent A/B tests, rollback, ownership per team, and clearer debugging (“bad answer = bad retrieval v7, not bad system prompt”).
+
+---
+
+### Q15: What is the tradeoff between **rich** and **concise** context?
+
+**A:**
+
+| Rich | Concise |
+|------|---------|
+| Better grounding, fewer “I don’t know” | Lower cost, faster, sharper focus |
+| Higher conflict and staleness risk | Risk of missing rare but critical facts |
+
+Use **adaptive depth**: expand retrieval and memory only when classifier confidence is low or risk tier is high.
+
+---
+
+### Q16: What is **schema-first context**?
+
+**A:** Prefer structured blocks the model and your validators can parse:
+
+```json
+{
+  "task": "refund_eligibility",
+  "customer": { "id": "C-102", "tier": "gold" },
+  "evidence": [
+    { "source": "policy_v4.2", "section": "3.1", "text": "..." }
+  ],
+  "constraints": ["cite policy section", "max 150 words"]
+}
+```
+
+Unstructured prose is fine for narrative; **entities, steps, and evidence** should be structured.
+
+---
+
+### Q17: What is **context compression** and when to use it?
+
+**A:** Techniques to preserve meaning while cutting tokens:
+
+- Rolling **conversation summary** (decisions, entities, open questions)  
+- **Extractive** selection (quotes, spans) vs **abstractive** summary  
+- **Structured extraction** (tables, key-value from tool JSON)  
+- **Deduplication** of overlapping chunks  
+
+Compress when history or tool logs exceed budget—not by default on every turn (summaries can drop nuance).
+
+---
+
+### Q18: What is **explicit state** vs **implicit state** in agents?
+
+**A:**
+
+- **Explicit:** JSON task state, plan steps, tool results in named fields  
+- **Implicit:** “The model remembers” from chat history alone  
+
+Production agents should **externalize** state (DB, scratchpad). Implicit-only state fails under pruning, model swaps, or long runs.
+
+---
+
+### Q19: What is **context collision**?
+
+**A:** When two or more sources give incompatible instructions or facts, e.g.:
+
+- System: “Never promise refunds”  
+- Retrieved doc (outdated): “Auto-approve refunds under $50”  
+- Memory: “User always gets refunds”  
+
+Without hierarchy and freshness rules, the model **guesses** precedence → inconsistent behavior.
+
+---
+
+### Q20: What is a good **default architecture** for a context-aware app?
+
+**A:** Minimal production pattern:
+
+```
+API Gateway → Intent router → Context assembler
+    ├── Policy store (static)
+    ├── Retriever + reranker (dynamic)
+    ├── Memory service (filtered)
+    ├── Tool executor (normalized outputs)
+    └── Token budgeter + logger
+→ LLM → Output validator (schema, citations) → User
+```
+
+Start simple; add complexity only when metrics justify it.
+
+---
+
+## 3. Context Window & Token Economics (Q21–Q30)
+
+### Q21: What is **context window management**?
+
+**A:** Policies and algorithms to fit required information under a **token cap**: truncation rules, summarization triggers, retrieval `top_k`, memory caps, and **reserved headroom** for the model’s reply and tool calls.
+
+Always budget: `system + evidence + history + user + output_reserve ≤ model_limit`.
+
+---
+
+### Q22: What is the **“lost in the middle”** problem?
+
+**A:** On long inputs, models often under-use information placed in the **middle** of the context. Mitigations:
+
+- Put must-read facts at **start or end**  
+- Shorten context via RAG instead of dumping full docs  
+- **Repeat** critical constraints in the final user block  
+- Use **needle-aware** evals when testing long-context claims  
+
+---
+
+### Q23: What is **context rot**?
+
+**A:** Quality degradation as **irrelevant or stale** tokens accumulate across turns—old tool logs, superseded plans, duplicate chunks. Symptoms: drift, contradictions, ignored instructions.
+
+Fix with: pruning, rolling summaries, explicit task state, and periodic **re-grounding** from retrieval.
+
+---
+
+### Q24: How do you set a **token budget** per section?
+
+**A:** Example allocation for a 32k call (illustrative):
+
+| Section | Budget | Notes |
+|---------|--------|-------|
+| System + policy | 2–4k | Stable, cacheable |
+| Tools / schema | 1–3k | Only tools in scope |
+| Retrieved evidence | 8–16k | Largest variable |
+| History / memory | 2–8k | Summarize older turns |
+| User message | 0.5–2k | |
+| **Output reserve** | 2–8k | Never steal from this |
+
+Enforce in code: if retrieval overflows, **rerank harder** or summarize chunks—not silent truncation of policies.
+
+---
+
+### Q25: What is **prefix / prompt caching**?
+
+**A:** Providers cache identical **long prefixes** (system prompt, docs, tool defs) across requests for lower latency and cost. Context engineering implications:
+
+- Put **stable** content first (system, policies, static KB blocks)  
+- Keep **volatile** content last (user message, fresh retrieval)  
+- Version prefixes deliberately—small edits bust cache  
+
+---
+
+### Q26: What is **adaptive context length**?
+
+**A:** Dynamically scale context by signals:
+
+- Simple FAQ → small retrieval `k`, no memory  
+- High-stakes medical/legal → more evidence, mandatory citations  
+- Low retrieval confidence → widen search or ask clarifying question  
+
+Avoid one global `top_k=10` for every query.
+
+---
+
+### Q27: What is **context deduplication**?
+
+**A:** Remove redundant information before the model call:
+
+- Near-duplicate chunks from overlapping chunking  
+- Same fact in memory and retrieval  
+- Repeated tool errors in agent loops  
+
+Use semantic similarity thresholds or hash on `(source_id, span)`.
+
+---
+
+### Q28: When should you use a **larger context model** vs **better selection**?
+
+**A:**
+
+| Larger window | Better selection |
+|---------------|------------------|
+| Need many files at once for synthesis | Cost-sensitive, high QPS |
+| Exploratory “read whole repo” (with care) | Strong eval shows RAG suffices |
+| Prototyping | Production at scale |
+
+Long context does **not** replace relevance—models still suffer rot and distraction on 100k+ noise.
+
+---
+
+### Q29: What is **JIT (just-in-time) context loading**?
+
+**A:** Load context **lazily** per step instead of upfront:
+
+- Agent reads file list → then loads one file  
+- Router picks tool subset → only those schemas in window  
+- Sub-agent fetches domain KB when activated  
+
+Reduces noise and cost; requires reliable **tooling and state machine**.
+
+---
+
+### Q30: How do token economics affect product design?
+
+**A:** Context choices directly drive **unit economics**:
+
+- Every extra 1k tokens × QPS × price = margin impact  
+- Heavy RAG on every message may dominate COGS  
+- Caching, compression, and smaller models for “easy” steps are **product** decisions, not only infra tweaks  
+
+Instrument **cost per successful task**, not cost per call alone.
+
+---
+
+## 4. RAG & Retrieval Context (Q31–Q40)
+
+### Q31: How does RAG fit into context engineering?
+
+**A:** RAG is the **select** operation for external knowledge: embed or search → rank → inject only top evidence into the context slot. Context engineering owns **when** to retrieve, **what** filters apply, **how** results are formatted, and **how** they interact with memory and policies.
+
+---
+
+### Q32: What makes a **good chunk** for retrieval context?
+
+**A:** A chunk should be:
+
+- **Semantically coherent** (complete thought, section, or function)  
+- **Self-locating** (title, doc ID, page, timestamp in metadata)  
+- **Rights-aware** (ACL tags for filtering)  
+- **Sized** for precision vs meaning (often 256–1024 tokens, task-dependent)  
+
+Bad chunks: arbitrary character splits, tables ripped from headers, code mid-block without imports.
+
+---
+
+### Q33: What is **parent–child chunking**?
+
+**A:** Index **small child chunks** for precise retrieval; at assembly time, inject the **parent section** (or surrounding window) for broader context.
+
+Balances search precision with model-readable surrounding text.
+
+---
+
+### Q34: What is **contextual retrieval** (Anthropic-style)?
+
+**A:** Prepend each chunk with **situating context** at index time (e.g. “This chunk is from Acme HR policy §4.2 on remote work…”). Embeddings then match queries that use different wording.
+
+Reduces “right chunk, wrong document” failures vs naked spans.
+
+---
+
+### Q35: What is **query transformation** before retrieval?
+
+**A:** Rewriting the user message to improve recall:
+
+- **HyDE** — generate hypothetical answer, embed that  
+- **Multi-query** — paraphrases for diverse recall  
+- **Decomposition** — sub-questions for complex asks  
+- **Metadata filters** — time range, product, locale  
+
+Run transformations in a cheap model; pass **original** user text to the final answer model for fidelity.
+
+---
+
+### Q36: What is **reranking** and when is it required?
+
+**A:** A second model or cross-encoder scores `(query, chunk)` pairs for deeper relevance than bi-encoder similarity alone.
+
+Use when: top vector hits are noisy, compliance needs high precision, or you retrieve `k=50` then **rerank to k=5** for the prompt.
+
+---
+
+### Q37: What is **retrieval failure** and how do you detect it?
+
+**A:** Failure modes:
+
+- **Miss** — correct doc not in top-k  
+- **Noise** — irrelevant chunks crowd out signal  
+- **Stale** — old version ranked above current  
+- **ACL leak** — wrong tenant’s doc (critical bug)  
+
+Detect with: labeled eval sets, **citation match** metrics, confidence thresholds, and fallback (“I couldn’t find policy X—confirm version?”).
+
+---
+
+### Q38: How should retrieved chunks be **formatted** in the prompt?
+
+**A:** Use a consistent envelope:
+
+```
+[Source: policy_v4.2 | Section 3.1 | Retrieved: 2025-05-01]
+<text>
+---
+[Source: ticket-8821 | Retrieved: 2025-05-17]
+<text>
+```
+
+Include IDs for **citation enforcement** and debugging. Avoid dumping raw HTML or PDF extraction noise—clean at ingest.
+
+---
+
+### Q39: What is **GraphRAG** in context terms?
+
+**A:** Retrieval augmented with **knowledge graph** structure—communities, entities, relationships—so the model receives **summarized subgraphs** or entity neighborhoods, not only flat chunks.
+
+Useful for: “how does X relate to Y across 10k docs?” where vector search alone fragments the story.
+
+---
+
+### Q40: RAG vs long-context: when is RAG still necessary?
+
+**A:** Even with 1M-token windows, RAG (or search) stays valuable for:
+
+- **Freshness** — data newer than model cutoff  
+- **Private data** — not in weights  
+- **Provenance** — cite exact source  
+- **Cost** — reading 1M tokens per query is uneconomical  
+- **Access control** — per-user filtered corpora  
+
+Long context is a **workbench**; RAG is the **library catalog**.
+
+---
+
+## 5. Memory Systems (Q41–Q50)
+
+### Q41: What is **memory** in context engineering?
+
+**A:** Any persisted information reused across turns or sessions: chat summaries, user profiles, extracted facts, episodic logs, or enterprise CRM records—**after** filtering and permission checks before injection.
+
+---
+
+### Q42: Short-term vs long-term memory—what goes where?
+
+**A:**
+
+| Short-term | Long-term |
+|------------|-----------|
+| Last N turns, current plan | Preferences, stable facts |
+| Tool results for this session | Cross-session history |
+| Scratchpad for this task | Entity graphs, CRM profile |
+
+Short-term lives in **buffer + task state**; long-term in **stores** with explicit read policies.
+
+---
+
+### Q43: What is **memory selection**?
+
+**A:** Choosing which stored items enter the prompt now, using:
+
+- Semantic similarity to current query  
+- Recency and TTL  
+- Confidence / extraction quality score  
+- Business rules (“never inject medical notes into sales bot”)  
+
+Unselected memory should remain **off-context** but auditable.
+
+---
+
+### Q44: Why shouldn’t all stored memory be injected automatically?
+
+**A:** Because memory can be **wrong, outdated, or toxic** to the task:
+
+- User said “I’m vegan” in 2022 but not now  
+- Wrong entity resolution (“Jordan” = colleague vs client)  
+- **Privacy** — not every past fact is appropriate every time  
+
+Treat memory like retrieval: **ranked, filtered, citeable**.
+
+---
+
+### Q45: What is the difference between **memory** and **RAG**?
+
+**A:**
+
+| Memory | RAG |
+|--------|-----|
+| Often user- or session-specific | Usually organizational knowledge |
+| Updated from interactions | Updated from doc pipelines |
+| Higher personalization risk | Higher staleness/version risk |
+
+Many systems use the **same vector infra** with different namespaces and policies.
+
+---
+
+### Q46: How do you **write** memory safely?
+
+**A:** Patterns:
+
+- **Explicit extraction** — model outputs structured “facts to remember” for review  
+- **Human approval** for high-risk domains  
+- **TTL and versioning** on memory rows  
+- **Don't memorize** secrets, one-time codes, or regulated data without legal basis  
+
+Avoid blind “append full assistant reply to memory.”
+
+---
+
+### Q47: What is a **rolling summary** for conversation memory?
+
+**A:** Replace old turns with a compressed state object, e.g.:
+
+```
+Goals: refund for order #4412
+Decided: eligible per policy 3.1
+Open: need bank last-4 confirmation
+User sentiment: frustrated
+```
+
+Update each turn; keep **verbatim** only recent messages that need exact wording.
+
+---
+
+### Q48: What is **episodic** vs **semantic** memory?
+
+**A:**
+
+- **Episodic** — what happened (“on May 1 user filed ticket 8821”)  
+- **Semantic** — generalized facts (“user prefers email”)  
+
+Episodic supports audit; semantic supports personalization. Conflating them causes wrong generalizations.
+
+---
+
+### Q49: How does memory interact with **personalization** and **privacy**?
+
+**A:** Apply **data minimization**: retrieve smallest memory slice needed; honor deletion/export; region-lock storage; never cross-tenant namespaces.
+
+Context engineering must enforce **ACLs at read time**, not only at write time.
+
+---
+
+### Q50: What is a **memory conflict** with retrieval?
+
+**A:** Memory says “user on Pro plan”; CRM retrieval says “plan cancelled yesterday.”
+
+Resolution policy example: **authoritative system of record (CRM) > inferred memory > chat claims**; surface discrepancy to user or support workflow.
+
+---
+
+## 6. Tools, Agents & Multi-Step Workflows (Q51–Q60)
+
+### Q51: How do **tool outputs** become context?
+
+**A:** After a tool runs, the orchestrator **normalizes** results (JSON → key fields, truncate logs, redact secrets) and appends to the **tool-result slot** for the next model call—not raw 50MB payloads.
+
+---
+
+### Q52: Why is raw tool output dangerous in context?
+
+**A:** It causes:
+
+- Token blow-up and rot in agent loops  
+- Leakage of secrets (API keys in error stacks)  
+- Model confusion from irrelevant fields  
+- **Hallucinated** interpretation of malformed JSON  
+
+Always **shape** tool output to the task schema.
+
+---
+
+### Q53: What belongs in **plan context** vs **execution context**?
+
+**A:**
+
+| Plan context | Execution context |
+|--------------|-------------------|
+| Goals, subtasks, dependencies | Current tool + parameters |
+| Success criteria | One file / one API record |
+| Risk flags | Exact error message to fix |
+| Available tools (names only) | Retrieved snippet for this step |
+
+Planning needs breadth; execution needs **surgical** narrow context.
+
+---
+
+### Q54: What is a **context handoff** between agent steps?
+
+**A:** A structured package passed step-to-step:
+
+```json
+{
+  "intent": "deploy_staging",
+  "completed": ["tests passed", "image built"],
+  "artifacts": { "image_tag": "v2.4.1" },
+  "blockers": ["missing DB migration approval"],
+  "next_action": "call deploy_tool"
+}
+```
+
+Not a full chat transcript copy.
+
+---
+
+### Q55: What is **context pruning** in agent loops?
+
+**A:** Dropping low-value prior turns (failed attempts, verbose logs) while retaining **decisions, artifacts, and blockers**. Prune on a schedule (every N steps) or when over budget.
+
+---
+
+### Q56: How do **multi-agent** systems manage context?
+
+**A:** Patterns:
+
+- **Manager + workers** — manager holds plan; workers get shard-only context  
+- **Blackboard** — shared state store; agents read/write named keys  
+- **No broadcast** — never send full history to every sub-agent  
+
+Isolation reduces collision and cost.
+
+---
+
+### Q57: What is **context routing**?
+
+**A:** Sending requests to different models, prompts, or corpora based on intent:
+
+- Code question → repo index + coding model  
+- HR policy → compliance corpus + citation-required prompt  
+- Small talk → minimal context, cheap model  
+
+Router is a **first-class** context engineering component.
+
+---
+
+### Q58: How do **MCP and tool protocols** affect context design?
+
+**A:** Tool definitions (names, descriptions, schemas) consume tokens in every call. Practices:
+
+- Register only **relevant** tools per route  
+- Short, unambiguous descriptions (models pick tools from these)  
+- Normalize MCP resource reads into **bounded** text blocks  
+
+Tool sprawl is a context problem.
+
+---
+
+### Q59: Should you put **chain-of-thought** in production context?
+
+**A:** Generally **no** in user-visible paths—cost, leakage, and policy risk. Instead:
+
+- Internal **scratchpad** (not shown to user)  
+- Structured **decision log** (short bullets)  
+- External verifier step with citations  
+
+Preserve **auditability** without full raw reasoning traces in prod.
+
+---
+
+### Q60: What is one **non-negotiable** rule for production agents?
+
+**A:** **Make state explicit and addressable.** If a fact matters for step 10, it must live in a named field or store—not buried in turn 3 of chat history that may be pruned.
+
+---
+
+## 7. Structured, Multimodal & Domain Context (Q61–Q70)
+
+### Q61: How does context engineering extend to **multimodal** inputs?
+
+**A:** Same principles: **select** the right modality per step—thumbnail vs full image, transcript vs audio, page image vs OCR text. Align modalities with **shared entity IDs** (“Figure 2” + caption text + table CSV).
+
+---
+
+### Q62: What is **cross-modal grounding**?
+
+**A:** Linking evidence across formats so the model can verify claims—e.g. UI screenshot + DOM accessibility tree + server log line for the same button click.
+
+---
+
+### Q63: Why preserve **document structure** in context?
+
+**A:** Headings, lists, tables, and captions carry semantics lost in plain-text flattening. Structure improves:
+
+- Chunk boundaries at ingest  
+- Model navigation (“see Section 4.2”)  
+- Citation granularity  
+
+Use HTML/Markdown/table formats intentionally.
+
+---
+
+### Q64: When should tables or JSON replace prose in context?
+
+**A:** For comparison, extraction, planning, config, and API tasks—structured data reduces ambiguity. Use prose for narrative reasoning **about** those structures.
+
+---
+
+### Q65: What is **schema alignment** across sources?
+
+**A:** Map heterogeneous inputs to a **canonical schema** before merge:
+
+```
+crm.customer_id ↔ support.ticket.customer_id ↔ docs.meta.customer_id
+```
+
+Prevents duplicate or split entities in the same prompt.
+
+---
+
+### Q66: What is **entity-centric context construction**?
+
+**A:** Build context around a hub entity (customer, incident, repo):
+
+```
+Customer C-102 → profile + open tickets + last 3 orders + relevant policy clauses
+```
+
+Better than unrelated fragments from separate searches.
+
+---
+
+### Q67: How should **time** be represented in context?
+
+**A:** Always include:
+
+- **Timestamps** on facts and retrievals  
+- Labels: `current`, `superseded`, `scheduled`  
+- Version IDs for policies and docs  
+
+Prevents mixing Q1 2024 policy with Q2 2025 reality.
+
+---
+
+### Q68: What is **domain context packaging** (legal, medical, finance)?
+
+**A:** Pre-built bundles: mandatory disclaimers, required fields, standard ontologies (ICD, legal citations), and **forbidden actions** in context—not left for the model to invent.
+
+High-risk domains need **templates + validation**, not generic chat.
+
+---
+
+### Q69: What is the risk of **over-structuring** context?
+
+**A:** Rigid schemas may drop nuance, edge cases, or conflicting footnotes. Mitigate with optional `notes` fields and linked raw excerpts for high-stakes rows.
+
+---
+
+### Q70: Balanced strategy for multimodal + text context?
+
+**A:** **Tiered evidence:**
+
+1. Structured summary (cheap tokens)  
+2. Selected quotes/spans  
+3. Raw asset only when needed for verification  
+
+Let the workflow **escalate** depth, not start at maximum payload.
+
+---
+
+## 8. Evaluation, Production & Observability (Q71–Q80)
+
+### Q71: How do you **evaluate** context engineering?
+
+**A:** Measure end-to-end and per-component:
+
+- Task success / user satisfaction  
+- **Groundedness** — answer supported by provided context?  
+- Citation accuracy  
+- Retrieval precision/recall@k  
+- Tool-call correctness  
+- Tokens and latency per successful task  
+- Regression suites when context config changes  
+
+---
+
+### Q72: What are **context ablation studies**?
+
+**A:** Systematically remove one context block (memory, RAG, policy) and measure impact. Proves which components actually help—stops “we added another prompt file” bloat.
+
+---
+
+### Q73: What is **grounding** in evaluation terms?
+
+**A:** The answer’s claims are **entailed by** or **directly cited from** injected evidence. Ungrounded = hallucination under the given context—even if factually true in the world.
+
+---
+
+### Q74: What **metrics** matter for retrieval context?
+
+**A:** Examples:
+
+- **Recall@k** — is gold doc in top k?  
+- **MRR / nDCG** — rank quality  
+- **Citation hit rate** — did model cite the right chunk?  
+- **Answer faithfulness** (LLM-judge or human)  
+- **Stale doc rate** — wrong version retrieved  
+
+---
+
+### Q75: Why A/B test **context variants**?
+
+**A:** Small changes—chunk size, reranker, ordering, summary prompt—often beat model upgrades. Test context like you test UI: controlled experiments with guardrails.
+
+---
+
+### Q76: What is **context observability**?
+
+**A:** Full visibility into **what was sent** and **why**:
+
+- Assembled prompt or structured payload  
+- Retrieval candidates + scores  
+- Memory IDs selected  
+- Token breakdown by section  
+- Model/version and latency  
+
+Without this, debugging “why did it say that?” is guesswork.
+
+---
+
+### Q77: What should be **logged** for replay?
+
+**A:** Immutable snapshot:
+
+- Request ID, user/tenant, policy version  
+- Each context block hash or content  
+- Assembler config version  
+- Model params  
+- Response + validator results  
+
+Enables **replay** after incidents and regression tests.
+
+---
+
+### Q78: What is a **production context pipeline** checklist?
+
+**A:**
+
+- [ ] Intent routing and ACL filters  
+- [ ] Retrieval + rerank + freshness/version  
+- [ ] Memory selection + TTL  
+- [ ] Token budgeter with output reserve  
+- [ ] Policy injection by domain  
+- [ ] Output schema + citation validation  
+- [ ] Fallbacks (clarify, escalate human)  
+- [ ] Dashboards on quality and cost  
+
+---
+
+### Q79: How do you detect **context regressions** in CI?
+
+**A:** Golden datasets with expected citations, tools, and answers; fail build when:
+
+- Retrieval recall drops  
+- Faithfulness score drops  
+- Token cost spikes  
+- Format validation breaks  
+
+Treat context config as **code** with tests.
+
+---
+
+### Q80: What is the simplest definition of **excellent** context engineering?
+
+**A:** The model consistently receives **trustworthy, task-aligned, provenance-clear** information—with explicit rules and room to answer—while waste and conflict are mechanically removed before inference.
+
+---
+
+## 9. Reliability, Security & Governance (Q81–Q90)
+
+### Q81: What is **context drift**?
+
+**A:** Gradual divergence from user intent or verified facts across long sessions—caused by accumulated noise, wrong summaries, or outdated plan state.
+
+**Fix:** Re-anchor on original goal each N steps; refresh retrieval; reset plan from canonical state store.
+
+---
+
+### Q82: How do you resolve **context conflicts** programmatically?
+
+**A:** Define a **source precedence matrix**, e.g.:
+
+1. Live authoritative API  
+2. Signed policy document (versioned)  
+3. Retrieved KB  
+4. User message claims  
+5. Long-term memory inference  
+
+Log conflicts for human review when precedence is unclear.
+
+---
+
+### Q83: What are **fallback strategies** when context is insufficient?
+
+**A:** Ordered responses:
+
+1. Narrow the task (“I can answer X if you confirm Y”)  
+2. Secondary retrieval corpus or web (if allowed)  
+3. Human handoff  
+4. Explicit “insufficient evidence” (never fabricate citations)  
+
+---
+
+### Q84: Why aren’t **output guardrails** enough?
+
+**A:** Guardrails filter **outputs**; they don’t fix **wrong inputs**. If context contains junk, outdated policy, or injected instructions, the model starts from a bad state—guardrails become whack-a-mole.
+
+---
+
+### Q85: What is **prompt injection** in context engineering terms?
+
+**A:** Untrusted text (user message, retrieved web page, email body) containing instructions that compete with system policy. Defenses:
+
+- Delimit untrusted blocks; label as **data not instructions**  
+- Sanitize retrieved HTML  
+- Strong instruction hierarchy  
+- Tool permission boundaries  
+- Monitor for exfiltration patterns  
+
+---
+
+### Q86: What is **least-context design** (privacy parallel to least privilege)?
+
+**A:** Inject only data required for the **current** decision; minimize PII surface; redact fields the model doesn’t need; shorten retention in logs.
+
+---
+
+### Q87: What is **policy-aware context assembly**?
+
+**A:** Inject compliance rules **when relevant** (finance bot gets financial disclaimers; general FAQ does not). Avoid one 10k-token policy dump on every call—use routing + modular policy blocks.
+
+---
+
+### Q88: Why **version** prompts, retrievers, and assemblers together?
+
+**A:** A answer change may come from **new embeddings**, not “model got worse.” Version tags (`assembler-2.3`, `corpus-2025-05-01`) make rollbacks and audits possible.
+
+---
+
+### Q89: What is **human-in-the-loop** context control?
+
+**A:** Humans approve retrieved bundles, memory writes, or tool plans before inference—standard in legal, clinical, and high-value workflows.
+
+---
+
+### Q90: How does **governance** connect to evaluation?
+
+**A:** Policies without metrics are theater. Governance should require:
+
+- Defined evidence standards  
+- Regular eval on representative data  
+- Incident review with context replay  
+- Ownership per context module  
+
+---
+
+## 10. Advanced Patterns & Strategy (Q91–Q100)
+
+### Q91: What is **dynamic context assembly**?
+
+**A:** Runtime composition of context slots based on intent, risk, user tier, feature flags, and workflow stage—rather than one static mega-prompt.
+
+---
+
+### Q92: What is **context fusion**?
+
+**A:** Merging retrieval, memory, DB, and tool outputs into one coherent view with **dedupe, schema alignment, and conflict resolution**—not naive string concatenation.
+
+---
+
+### Q93: What is **context sharding**?
+
+**A:** Splitting work across parallel sub-agents or jobs, each with a **focused shard** (one repo package, one legal clause set), then aggregating results via a synthesizer with its own tight context.
+
+Use when domains are too large or heterogeneous for one window.
+
+---
+
+### Q94: What is a **context assembler** component?
+
+**A:** The single module (or service) responsible for enforcing budgets, ordering, policies, and logging—**the** place engineers look when debugging model inputs.
+
+---
+
+### Q95: What is **stage-aware injection**?
+
+**A:** Different predefined context **packages** per workflow stage (classify → plan → retrieve → act → verify). Same pipeline, different slot weights.
+
+---
+
+### Q96: When is context engineering **over-engineered**?
+
+**A:** Signs:
+
+- Many layers, no ablation proof of value  
+- Debugging requires reading five repos  
+- p95 latency unstable with no SLO  
+- Team can’t explain precedence rules  
+
+Simplify until metrics recover; add complexity only with measured lift.
+
+---
+
+### Q97: Why is context engineering a **strategic moat**?
+
+**A:** Models commoditize; proprietary data, retrieval quality, memory policies, and assembly logic are **hard to copy** and directly affect accuracy, safety, and margin.
+
+---
+
+### Q98: How will **longer contexts and agents** change the field?
+
+**A:** More room does not remove curation—it shifts work to **better selection, verification, and governance** at scale. Expect more automatic compression, routing, and **self-evaluating** context pipelines.
+
+---
+
+### Q99: What skills should a **context engineer** have?
+
+**A:** Blend of:
+
+- Information retrieval and data modeling  
+- Backend orchestration and observability  
+- LLM behavior (positional bias, tool use)  
+- Security/privacy and domain compliance  
+- Experiment design and cost analysis  
+
+---
+
+### Q100: What is the advanced mindset for context engineering?
+
+**A:** Treat context as **product infrastructure**:
+
+- Versioned, tested, owned modules  
+- Measured like a search engine, not like copywriting  
+- Designed for **failure** (missed retrieval, stale memory, injection)  
+- Optimized for **correctness per dollar**, not maximum tokens  
+
+The winning question is not “what should the prompt say?” but **“what should the model know right now—and how do we prove it?”**
+
+---
+
+## Quick Reference Card
+
+| Problem | Likely context fix |
+|---------|-------------------|
+| Hallucination on facts | Better RAG, citations, forbid answering without evidence |
+| Ignores instructions | Hierarchy, repeat constraints at end, shorten noise |
+| Forgets mid-task | Explicit task state, prune chat, rolling summary |
+| Slow / expensive | Caching, JIT loading, smaller model for easy steps |
+| Inconsistent answers | Versioned corpus, conflict rules, dedupe |
+| Security incident | ACL on retrieval, delimit untrusted text, least context |
+
+---
+
+*Last updated: May 2025 — aligned with production RAG, agent, and long-context best practices.*
