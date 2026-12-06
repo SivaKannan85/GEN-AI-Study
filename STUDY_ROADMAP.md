@@ -16,3 +16,7 @@ Suggested learning order; adapt it to your role and existing experience.
 Go and messaging can also be studied as independent backend tracks.
 
 For the full file index, see [README](README.md).
+
+## Parallel professional skills track
+
+- [English Communication](English-Communication/) — practise grammar, meeting updates, technical explanations, design discussions and professional communication alongside every technical topic.

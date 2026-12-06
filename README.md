@@ -71,3 +71,6 @@ See [Study Roadmap](STUDY_ROADMAP.md) for a suggested learning sequence and [Nex
 - [kafka-rabbitmq-100-concepts.md](Message-Broker/kafka-rabbitmq-100-concepts.md)
 - [rabbitmq-practical-coding-guide.md](Message-Broker/rabbitmq-practical-coding-guide.md)
 
+### [English Communication](English-Communication/)
+
+- [English Communication — 250 Rules for Software Developers](English-Communication/english-communication-250-rules.md)
