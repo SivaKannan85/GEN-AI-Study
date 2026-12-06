@@ -21,3 +21,4 @@ For the full file index, see [README](README.md).
 
 - [English Communication](English-Communication/) — practise grammar, meeting updates, technical explanations, design discussions and professional communication alongside every technical topic.
 - [Sentence Formation — Part 2](English-Communication/english-sentence-formation-part-2-500-rules.md) — practise reusable construction frames and progressively expanded examples.
+- [Advanced Sentence Formation and Spontaneous Fluency — Part 3](English-Communication/english-advanced-spoken-fluency-part-3-500-rules.md) — practise collocations, complex grammar applications, spontaneous responses, negotiation and coherent explanations.
