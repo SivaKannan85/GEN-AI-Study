@@ -74,3 +74,4 @@ See [Study Roadmap](STUDY_ROADMAP.md) for a suggested learning sequence and [Nex
 ### [English Communication](English-Communication/)
 
 - [English Communication — 500 Rules for Software Developers](English-Communication/english-communication-500-rules.md)
+- [English Sentence Formation — Part 2: 500 Rules (501–1000)](English-Communication/english-sentence-formation-part-2-500-rules.md)
