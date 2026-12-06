@@ -73,4 +73,4 @@ See [Study Roadmap](STUDY_ROADMAP.md) for a suggested learning sequence and [Nex
 
 ### [English Communication](English-Communication/)
 
-- [English Communication — 250 Rules for Software Developers](English-Communication/english-communication-250-rules.md)
+- [English Communication — 500 Rules for Software Developers](English-Communication/english-communication-500-rules.md)
