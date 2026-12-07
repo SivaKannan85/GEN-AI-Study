@@ -80,3 +80,5 @@ See [Study Roadmap](STUDY_ROADMAP.md) for a suggested learning sequence and [Nex
 ### [Rust](rust/)
 
 - [Rust — 100 Beginner Concepts](rust/rust-beginner-100-concepts.md)
+- [Rust — 100 Intermediate Concepts](rust/rust-intermediate-100-concepts.md)
+- [Rust — 100 Advanced Concepts](rust/rust-advanced-100-concepts.md)
